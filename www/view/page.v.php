@@ -68,6 +68,11 @@
 									<a class="nav-link" href="index.php?action=admin/debug/var">Variables</a>
 								</nav>
                             </div>
+                            <div class="collapse" id="collapseLayouts" data-parent="#sidenavAccordion">
+                                <nav class="sb-sidenav-menu-nested nav">
+									<a class="nav-link" href="index.php?action=admin/debug/ip">IP</a>
+								</nav>
+                            </div>
 <?php } ?>
                         </div>
                     </div>

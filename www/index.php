@@ -19,6 +19,9 @@ if (isset($_GET[ACTION])) {
 	case 'admin/debug/var':
 		$controller = 'admin/debug/variables.c.php';
 		break;
+	case 'admin/debug/ip':
+		$controller = 'admin/debug/ip.c.php';
+		break;
 	default:
 		$controller = 'notFound.c.php';
 		break;
