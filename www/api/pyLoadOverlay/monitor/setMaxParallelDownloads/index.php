@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__.'/../monitor.php';
 
+requireSafePost();
+
 define('MAX_PARALLEL_DOWNLOADS', 'maxParallelDownloads');
 
 if (isConnected() && hasAuthorities([PYLOAD])) {

@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__.'/../pyLoadOverlay.php';
 
+requireSafePost();
+
 if (isConnected() && hasAuthorities([PYLOAD])) {
 	http_response_code(HTTP_BAD_REQUEST);
 	$response[MESSAGE] = 'Invalid given links';

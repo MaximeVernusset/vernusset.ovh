@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__.'/../monitor.php';
 
+requireSafePost();
+
 define('SPEED_LIMIT', 'speedLimit');
 
 if (isConnected() && hasAuthorities([PYLOAD])) {

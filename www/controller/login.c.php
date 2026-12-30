@@ -1,5 +1,5 @@
 <?php
-$redirectUrl = isset($_GET[REDIRECT_URL]) ? urldecode($_GET[REDIRECT_URL]) : DEFAULT_PAGE;
+$redirectUrl = isset($_GET[REDIRECT_URL]) && isSafeRedirect($_GET[REDIRECT_URL]) ? $_GET[REDIRECT_URL] : DEFAULT_PAGE;
 
 if (isConnected()) {
 	header(LOCATION_HEADER.$redirectUrl);

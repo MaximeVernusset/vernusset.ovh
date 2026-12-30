@@ -16,8 +16,10 @@ define('HASHED_PASSWORD', 'hashedPassword');
 define('HTTP_BAD_REQUEST', 400);
 define('HTTP_FORBIDDEN', 403);
 define('HTTP_INTERNAL_ERROR', 500);
+define('HTTP_METHOD_NOT_ALLOWED', 405);
 define('HTTP_NOT_FOUND', 404);
 define('HTTP_OK', 200);
+define('HTTP_TOO_MANY_REQUESTS', 429);
 define('IS_CONNECTED', 'isConnected');
 define('LAST_REQUEST', 'lastRequest');
 define('LINKS', 'links');
@@ -46,28 +48,72 @@ function customSession_start() {
 	}
 	cleanExpiredCustomSessions();
 
-	$customSid = bin2hex(openssl_random_pseudo_bytes(16));
-	if (isset($_COOKIE[CUSTOM_SESSION_ID])) {
-		$customSid = $_COOKIE[CUSTOM_SESSION_ID];
+	$cookieSid = isset($_COOKIE[CUSTOM_SESSION_ID]) ? $_COOKIE[CUSTOM_SESSION_ID] : null;
+	if (isValidSessionId($cookieSid)) {
+		$customSid = $cookieSid;
 	} else {
-		setcookie(CUSTOM_SESSION_ID, $customSid, time() + getConfig(SESSION_TIMEOUT) * 60, CUSTOM_SESSION_COOKIE_PATH, false, true);
+		$customSid = generateSessionId();
+		setSessionCookie($customSid, time() + getConfig(SESSION_TIMEOUT) * 60);
 	}
 
 	$GLOBALS[CUSTOM_SESSION] = array(CUSTOM_SESSION_ID => $customSid);
 	$sessionFileName = SESSIONS_DIR.$customSid;
-	if (file_exists($sessionFileName)) {
-		$GLOBALS[CUSTOM_SESSION] = openSessionFile($sessionFileName);
+	if (is_file($sessionFileName)) {
+		$session = openSessionFile($sessionFileName);
+		if (is_array($session)) {
+			$GLOBALS[CUSTOM_SESSION] = $session;
+			$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID] = $customSid;
+		}
 	}
 }
 
+function generateSessionId() {
+	return bin2hex(random_bytes(16));
+}
+
+function isValidSessionId($sid) {
+	return is_string($sid) && preg_match('/^[0-9a-f]{32}$/', $sid) === 1;
+}
+
+function setSessionCookie($sid, $expires) {
+	setcookie(CUSTOM_SESSION_ID, $sid, array(
+		'expires' => $expires,
+		'path' => CUSTOM_SESSION_COOKIE_PATH,
+		'secure' => true,
+		'httponly' => true,
+		'samesite' => 'Lax'
+	));
+}
+
 function customSession_save() {
+	if (!isset($GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID]) || !isValidSessionId($GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID])) {
+		return;
+	}
 	$sessionFileName = SESSIONS_DIR.$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID];
-	file_put_contents($sessionFileName, base64_encode(json_encode($GLOBALS[CUSTOM_SESSION])));
+	file_put_contents($sessionFileName, base64_encode(json_encode($GLOBALS[CUSTOM_SESSION])), LOCK_EX);
 }
 
 function customSession_destroy() {
-	unlink(SESSIONS_DIR.$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID]);
+	if (isset($GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID]) && isValidSessionId($GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID])) {
+		$sessionFileName = SESSIONS_DIR.$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID];
+		if (is_file($sessionFileName)) {
+			unlink($sessionFileName);
+		}
+	}
 	unset($GLOBALS[CUSTOM_SESSION]);
+}
+
+/**
+ * Issues a new session id (to prevent session fixation) while keeping the session data.
+ */
+function customSession_regenerate() {
+	$oldSessionFileName = SESSIONS_DIR.$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID];
+	if (is_file($oldSessionFileName)) {
+		unlink($oldSessionFileName);
+	}
+	$newSid = generateSessionId();
+	$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID] = $newSid;
+	setSessionCookie($newSid, time() + getConfig(SESSION_TIMEOUT) * 60);
 }
 
 function openSessionFile($sessionFileName) {
@@ -81,7 +127,7 @@ function cleanExpiredCustomSessions() {
 		$timeout = getConfig(SESSION_TIMEOUT) * 60;
 		foreach (scandir(SESSIONS_DIR) as $sid) {
 			$sessionFileName = SESSIONS_DIR.$sid;
-			if (is_file($sessionFileName)) {
+			if (isValidSessionId($sid) && is_file($sessionFileName)) {
 				$session = openSessionFile($sessionFileName);
 				if (!isset($session[LAST_REQUEST]) || $session[LAST_REQUEST] + $timeout < $now) {
 					unlink($sessionFileName);
@@ -101,7 +147,7 @@ function loadConfig($configFile) {
 
 function clearSessionAndCookie() {
 	customSession_destroy();
-	setcookie(CUSTOM_SESSION_ID, '', time() - 1, CUSTOM_SESSION_COOKIE_PATH);
+	setSessionCookie('', time() - 3600);
 }
 
 function askToLogin() {
@@ -110,21 +156,31 @@ function askToLogin() {
 	exit;
 }
 
+/**
+ * Only allows redirections to a relative location of this site (no scheme, no host, no protocol-relative URL).
+ */
+function isSafeRedirect($url) {
+	if (!is_string($url) || $url === '' || preg_match('/[\x00-\x1F\x7F\\\\]/', $url) || strpos($url, '//') === 0) {
+		return false;
+	}
+	$parsedUrl = parse_url($url);
+	if ($parsedUrl === false || isset($parsedUrl['scheme']) || isset($parsedUrl['host'])) {
+		return false;
+	}
+	return $url[0] === '/' || $url[0] === '?' || strpos($url, DEFAULT_PAGE) === 0;
+}
+
 function renewSessionCookie($lifetime) {
-	setcookie(CUSTOM_SESSION_ID, $_COOKIE[CUSTOM_SESSION_ID], time() + $lifetime, CUSTOM_SESSION_COOKIE_PATH, false, true);
+	setSessionCookie($GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID], time() + $lifetime);
 }
 
 function isConnected() {
 	$now = time();
-	$timedOut = false;
+	$timeout = getConfig(SESSION_TIMEOUT) * 60;
 	$isConnected = isset($GLOBALS[CUSTOM_SESSION][IS_CONNECTED]) && $GLOBALS[CUSTOM_SESSION][IS_CONNECTED];
-	if (isset($GLOBALS[CUSTOM_SESSION][STAY_CONNECTED])) {
-		$timeout = getConfig(SESSION_TIMEOUT) * 60;
-		if (!$GLOBALS[CUSTOM_SESSION][STAY_CONNECTED] && isset($GLOBALS[CUSTOM_SESSION][LAST_REQUEST])) {
-			$timedOut = $GLOBALS[CUSTOM_SESSION][LAST_REQUEST] + $timeout < $now;
-		} else if ($GLOBALS[CUSTOM_SESSION][STAY_CONNECTED]) {
-			renewSessionCookie($timeout);
-		}
+	$timedOut = !isset($GLOBALS[CUSTOM_SESSION][LAST_REQUEST]) || $GLOBALS[CUSTOM_SESSION][LAST_REQUEST] + $timeout < $now;
+	if ($isConnected && !$timedOut && !empty($GLOBALS[CUSTOM_SESSION][STAY_CONNECTED])) {
+		renewSessionCookie($timeout);
 	}
 	$GLOBALS[CUSTOM_SESSION][LAST_REQUEST] = $now;
 	return $isConnected && !$timedOut;

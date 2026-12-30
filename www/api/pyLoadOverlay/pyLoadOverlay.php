@@ -2,12 +2,12 @@
 require_once __DIR__.'/../api.php';
 
 // pyload APIs: https://github.com/pyload/pyload/wiki/module.Api.Api
-define('API_ABORT_DOWNLOAD', '/json/abort_link?id=%s');
+define('API_ABORT_DOWNLOAD', '/json/abort_link?id=%d');
 define('API_ADD_FILES_TO_PACKAGE', '/api/add_files/%s');
 define('API_ADD_PACKAGE_WITH_NAME', '/api/add_package');
 define('API_ADD_PACKAGE_WITHOUT_NAME', '/api/generateAndAddPackages');
 define('API_CLEAN_QUEUE', '/api/delete_finished');
-define('API_DELETE_FILE', '/api/delete_files/[%s]');
+define('API_DELETE_FILE', '/api/delete_files/[%d]');
 define('API_GET_CURRENT_DOWNLOADS', '/api/statusDownloads');
 define('API_GET_QUEUE', '/api/getQueue');
 define('API_GET_QUEUE_DATA', '/api/getQueueData');
@@ -17,7 +17,7 @@ define('API_LOGIN', '/api/login');
 define('API_MOVE_PACKAGE', '/json/move_package?id=%s&dest=%s');
 define('API_PAUSE_DOWNLOAD', '/api/pauseServer');
 define('API_POST_CONFIG', '/json/save_config?category=core');
-define('API_RESTART_FILE', '/api/restart_file/%s');
+define('API_RESTART_FILE', '/api/restart_file/%d');
 define('API_RESTART_SERVER', '/api/restart');
 define('API_START_DOWNLOAD', '/api/unpauseServer');
 define('AUTHENTICATED', 'authenticated');
