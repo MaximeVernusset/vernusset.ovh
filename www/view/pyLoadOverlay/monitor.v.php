@@ -1,47 +1,68 @@
 <div id="pyLoadOverlay-monitor-section">
     <div class="row g-3">
-        <div class="col-xl-7">
-            <div class="btn-toolbar gap-2 mb-2" role="toolbar" aria-label="Controls">
-                <div class="btn-group btn-group-sm" role="group" aria-label="Play/pause queue">
-                    <button type="button" id="play-button" class="btn btn-outline-success"><i class="fa-solid fa-play" aria-hidden="true"></i>&nbsp;Start queue</button>
-                    <button type="button" id="pause-button" class="btn btn-outline-warning"><i class="fa-solid fa-pause" aria-hidden="true"></i>&nbsp;Pause queue</button>
+        <div class="col-xl-7 d-flex flex-column gap-3">
+            <section class="card" aria-labelledby="controls-title">
+                <div class="card-header d-flex flex-wrap align-items-center gap-2" aria-live="polite">
+                    <h2 id="controls-title" class="h6 mb-0 me-1">Server</h2>
+                    <span id="server-state" class="badge text-bg-secondary">Connecting…</span>
+                    <span id="server-counts" class="small text-body-secondary"></span>
+                    <span id="connection-state" class="badge text-bg-danger" hidden><i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i>&nbsp;Disconnected</span>
                 </div>
-                <button type="button" id="restart-button" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>&nbsp;Restart server</button>
-                <button type="button" id="clean-button" class="btn btn-sm btn-outline-info"><i class="fa-solid fa-eraser" aria-hidden="true"></i>&nbsp;Clean queue</button>
-                <form class="input-group input-group-sm w-auto" data-setting="limitDownloadSpeed" data-success-message="Speed limit saved">
-                    <label class="input-group-text" for="speed-limit">Speed limit (kB/s)</label>
-                    <input type="number" id="speed-limit" name="speedLimit" class="form-control" min="0" step="1">
-                    <button type="submit" class="btn btn-secondary" aria-label="Apply speed limit" title="Apply speed limit"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
-                </form>
-                <form class="input-group input-group-sm w-auto" data-setting="setMaxParallelDownloads" data-success-message="Max parallel downloads saved">
-                    <label class="input-group-text" for="max-downloads">Max downloads</label>
-                    <input type="number" id="max-downloads" name="maxParallelDownloads" class="form-control" min="1" step="1">
-                    <button type="submit" class="btn btn-secondary" aria-label="Apply maximum parallel downloads" title="Apply maximum parallel downloads"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
-                </form>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small" aria-live="polite">
-                <span id="server-state" class="badge text-bg-secondary">Connecting…</span>
-                <span id="server-counts" class="text-body-secondary"></span>
-                <span id="connection-state" class="badge text-bg-danger" hidden><i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i>&nbsp;Disconnected</span>
-            </div>
-            <h2 class="h6 text-body-secondary">Active downloads <span id="current-downloads-count" class="badge rounded-pill text-bg-secondary">0</span></h2>
-            <div id="current-downloads"></div>
-            <p id="current-downloads-empty" class="text-body-secondary small fst-italic">No active download</p>
+                <div class="card-body">
+                    <div class="btn-toolbar gap-2" role="toolbar" aria-label="Controls">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Play/pause queue">
+                            <button type="button" id="play-button" class="btn btn-outline-success"><i class="fa-solid fa-play" aria-hidden="true"></i>&nbsp;Start queue</button>
+                            <button type="button" id="pause-button" class="btn btn-outline-warning"><i class="fa-solid fa-pause" aria-hidden="true"></i>&nbsp;Pause queue</button>
+                        </div>
+                        <button type="button" id="restart-button" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>&nbsp;Restart server</button>
+                        <button type="button" id="clean-button" class="btn btn-sm btn-outline-info"><i class="fa-solid fa-eraser" aria-hidden="true"></i>&nbsp;Clean queue</button>
+                        <form class="input-group input-group-sm w-auto" data-setting="limitDownloadSpeed" data-success-message="Speed limit saved">
+                            <label class="input-group-text" for="speed-limit">Speed limit (kB/s)</label>
+                            <input type="number" id="speed-limit" name="speedLimit" class="form-control" min="0" step="1">
+                            <button type="submit" class="btn btn-secondary" aria-label="Apply speed limit" title="Apply speed limit"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+                        </form>
+                        <form class="input-group input-group-sm w-auto" data-setting="setMaxParallelDownloads" data-success-message="Max parallel downloads saved">
+                            <label class="input-group-text" for="max-downloads">Max downloads</label>
+                            <input type="number" id="max-downloads" name="maxParallelDownloads" class="form-control" min="1" step="1">
+                            <button type="submit" class="btn btn-secondary" aria-label="Apply maximum parallel downloads" title="Apply maximum parallel downloads"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+            <section class="card flex-grow-1" aria-labelledby="downloads-title">
+                <div class="card-header">
+                    <h2 id="downloads-title" class="h6 mb-0">Active downloads <span id="current-downloads-count" class="badge rounded-pill text-bg-secondary">0</span></h2>
+                </div>
+                <div class="card-body">
+                    <div id="current-downloads"></div>
+                    <p id="current-downloads-empty" class="text-body-secondary small fst-italic mb-0">No active download</p>
+                </div>
+            </section>
         </div>
-        <div class="col-xl-5 text-center">
-            <h2 class="h6 text-body-secondary">Download speed <span id="current-speed" class="badge text-bg-success">0.00 MB/s</span></h2>
-            <canvas id="download-speed" aria-label="Download speed over the last minute" role="img"></canvas>
-            <small><a href="<?=getConfig(URL, PYLOAD_CONFIG_FILE)?>"><i class="fa-solid fa-sliders" aria-hidden="true"></i>&nbsp;pyLoad interface&nbsp;<i class="fa-solid fa-sliders" aria-hidden="true"></i></a></small>
+        <div class="col-xl-5">
+            <section class="card h-100" aria-labelledby="speed-title">
+                <div class="card-header">
+                    <h2 id="speed-title" class="h6 mb-0">Download speed <span id="current-speed" class="badge text-bg-success">0.00 MB/s</span></h2>
+                </div>
+                <div class="card-body d-flex">
+                    <div class="speed-chart flex-grow-1">
+                        <canvas id="download-speed" aria-label="Download speed over the last minute" role="img"></canvas>
+                    </div>
+                </div>
+                <div class="card-footer text-center small">
+                    <a href="<?=htmlspecialchars((string)getConfig(URL, PYLOAD_CONFIG_FILE))?>"><i class="fa-solid fa-sliders" aria-hidden="true"></i>&nbsp;pyLoad interface</a>
+                </div>
+            </section>
         </div>
     </div>
 
-    <div id="queue" class="mt-4">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <h2 class="h6 text-body-secondary mb-0">Queue <span id="queue-count" class="badge rounded-pill text-bg-secondary">0</span></h2>
+    <section id="queue" class="card mt-3" aria-labelledby="queue-title">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <h2 id="queue-title" class="h6 mb-0">Queue <span id="queue-count" class="badge rounded-pill text-bg-secondary">0</span></h2>
             <input type="search" id="queue-filter" class="form-control form-control-sm ms-auto" placeholder="Filter by file or package name" aria-label="Filter queue">
         </div>
         <div class="table-responsive">
-            <table id="queue-table" class="table table-sm table-hover align-middle mb-1">
+            <table id="queue-table" class="table table-sm table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th scope="col" class="text-nowrap"><span class="visually-hidden">Actions</span></th>
@@ -54,13 +75,13 @@
                 <tbody id="queue-body"></tbody>
             </table>
         </div>
-        <p id="queue-empty" class="text-body-secondary small fst-italic" hidden></p>
-    </div>
+        <p id="queue-empty" class="text-body-secondary small fst-italic m-3" hidden></p>
+    </section>
 
     <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
     <template id="download-template">
-        <div class="download-card card mb-2">
+        <div class="download-card card border-0 bg-body-tertiary mb-2">
             <div class="card-body p-2">
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <button type="button" class="btn btn-sm btn-link link-danger p-0" data-action="abort" title="Abort download" aria-label="Abort download"><i class="fa-solid fa-xmark fa-fw" aria-hidden="true"></i></button>

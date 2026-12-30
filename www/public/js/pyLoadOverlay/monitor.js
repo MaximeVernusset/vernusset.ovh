@@ -217,6 +217,7 @@
         },
         options: {
             animation: false,
+            maintainAspectRatio: false,
             parsing: false,
             interaction: {mode: 'nearest', axis: 'x', intersect: false},
             scales: {
