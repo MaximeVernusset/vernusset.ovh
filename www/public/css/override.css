@@ -11,6 +11,22 @@
     display: none;
 }
 
+/* Navigation chrome: darker than the page in dark mode so that menus and content are clearly separated */
+[data-bs-theme="dark"] .sb-topnav.bg-dark {
+    background-color: #16181b !important;
+    border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+
+[data-bs-theme="dark"] .sb-sidenav-dark {
+    background-color: #16181b;
+    border-right: 1px solid var(--bs-border-color-translucent);
+}
+
+[data-bs-theme="dark"] .sb-sidenav-dark .sb-sidenav-footer {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-top: 1px solid var(--bs-border-color-translucent);
+}
+
 #pyLoadOverlay-monitor-section #speed-limit {
     width: 80px;
 }
