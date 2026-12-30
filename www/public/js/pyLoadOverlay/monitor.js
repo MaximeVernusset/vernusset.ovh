@@ -1,12 +1,15 @@
 'use strict';
 
 (() => {
-    const FETCH_INTERVAL = 1500;
-    const QUEUE_FETCH_EVERY_N_TICKS = 2;
+    // Adaptive polling: fast while something is downloading, slower when idle or when pyLoad is unreachable
+    const ACTIVE_FETCH_INTERVAL = 1500;
+    const IDLE_FETCH_INTERVAL = 5000;
+    const ERROR_FETCH_INTERVAL = 5000;
+    const QUEUE_FETCH_INTERVAL = 5000;
     const SERVER_BOOT_TIME = 5000;
     const FEEDBACK_DURATION = 1500;
     const MB_DIVIDER = 2 ** 20;
-    const SPEED_HISTORY_SIZE = Math.round(60 * 1000 / FETCH_INTERVAL);
+    const SPEED_HISTORY_DURATION = 60 * 1000;
     const SORT_STORAGE_KEY = 'pyLoadOverlay.monitor.queueSort';
     const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
@@ -201,7 +204,6 @@
     const speedChart = new Chart(els.speedCanvas, {
         type: 'line',
         data: {
-            labels: [],
             datasets: [{
                 label: 'Download speed',
                 data: [],
@@ -213,9 +215,10 @@
         },
         options: {
             animation: false,
-            interaction: {mode: 'index', intersect: false},
+            parsing: false,
+            interaction: {mode: 'nearest', axis: 'x', intersect: false},
             scales: {
-                x: {display: false},
+                x: {type: 'linear', display: false},
                 y: {
                     beginAtZero: true,
                     suggestedMax: 1,
@@ -242,13 +245,15 @@
 
     function pushSpeed(bytesPerSecond) {
         const speed = bytesPerSecond / MB_DIVIDER;
-        const {labels, datasets: [dataset]} = speedChart.data;
-        labels.push('');
-        dataset.data.push(speed);
-        if (dataset.data.length > SPEED_HISTORY_SIZE) {
-            labels.shift();
-            dataset.data.shift();
+        const now = Date.now();
+        const {data} = speedChart.data.datasets[0];
+        data.push({x: now, y: speed});
+        // Keep one point older than the window so that the line starts at the left edge
+        while (data.length > 2 && data[1].x <= now - SPEED_HISTORY_DURATION) {
+            data.shift();
         }
+        speedChart.options.scales.x.min = now - SPEED_HISTORY_DURATION;
+        speedChart.options.scales.x.max = now;
         speedChart.update('none');
         setText(els.currentSpeed, `${speed.toFixed(2)} MB/s`);
     }
@@ -493,7 +498,19 @@
         active: false,
         inFlight: false,
         refreshRequested: false,
-        tick: 0,
+        lastQueueFetch: 0,
+
+        nextDelay() {
+            if (state.connectionLost) {
+                return ERROR_FETCH_INTERVAL;
+            }
+            return state.activeDownloads.size > 0 ? ACTIVE_FETCH_INTERVAL : IDLE_FETCH_INTERVAL;
+        },
+
+        // Small tolerance so that a queue refresh is not skipped because of timer jitter
+        queueDue() {
+            return Date.now() - this.lastQueueFetch >= QUEUE_FETCH_INTERVAL - 250;
+        },
 
         start() {
             if (this.active) {
@@ -527,16 +544,19 @@
             clearTimeout(this.timer);
             this.inFlight = true;
             try {
-                await refresh(forceQueue || this.tick % QUEUE_FETCH_EVERY_N_TICKS === 0);
+                const withQueue = forceQueue || this.queueDue();
+                if (withQueue) {
+                    this.lastQueueFetch = Date.now();
+                }
+                await refresh(withQueue);
             } catch (error) {
                 console.error('Monitor refresh failed', error);
             } finally {
                 this.inFlight = false;
-                this.tick++;
                 if (this.active) {
                     const immediate = this.refreshRequested;
                     this.refreshRequested = false;
-                    this.timer = setTimeout(() => this.run(immediate), immediate ? 0 : FETCH_INTERVAL);
+                    this.timer = setTimeout(() => this.run(immediate), immediate ? 0 : this.nextDelay());
                 }
             }
         }
