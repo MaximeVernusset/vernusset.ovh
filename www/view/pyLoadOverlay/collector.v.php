@@ -2,10 +2,10 @@
     <div class="row">
         <form id="collector-form" class="w-100">
             <div class="mb-3">
-                <input id="<?=PACKAGE_NAME?>" class="form-control" name="<?=PACKAGE_NAME?>" placeholder="Package name" value="<?=$packageName?>">
+                <input id="<?=PACKAGE_NAME?>" class="form-control" name="<?=PACKAGE_NAME?>" placeholder="Package name" value="<?=htmlspecialchars($packageName, ENT_QUOTES)?>">
             </div>
             <div class="mb-3">
-                <textarea id="<?=LINKS?>" class="form-control" name="<?=LINKS?>" placeholder="Links" rows="<?=count($links) + 1?>" autofocus><?=join(PHP_EOL, $links)?></textarea>
+                <textarea id="<?=LINKS?>" class="form-control" name="<?=LINKS?>" placeholder="Links" rows="<?=count($links) + 1?>" autofocus><?=htmlspecialchars(join(PHP_EOL, $links), ENT_QUOTES)?></textarea>
                 <div class="form-text">List of download links (<code>http(s)://...</code>)</div>
             </div>
             <input type="submit" id="submitButton" class="btn btn-primary" value="Submit">
