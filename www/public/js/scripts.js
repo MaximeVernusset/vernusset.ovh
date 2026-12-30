@@ -14,7 +14,10 @@ window.addEventListener('DOMContentLoaded', () => {
     // Toggle the side navigation
     document.getElementById('sidebarToggle')?.addEventListener('click', event => {
         event.preventDefault();
-        document.body.classList.toggle('sb-sidenav-toggled');
+        const collapsed = document.body.classList.toggle('sb-sidenav-toggled');
+        if (matchMedia('(min-width: 992px)').matches) {
+            localStorage.setItem('sidenavCollapsed', collapsed ? '1' : '0');
+        }
     });
 
     document.getElementById('themeToggle')?.addEventListener('click', () => {

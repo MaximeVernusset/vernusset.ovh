@@ -23,6 +23,12 @@
         <script src="public/vendor/bootstrap/5.3.9/js/bootstrap.bundle.min.js"></script>
     </head>
     <body class="sb-nav-fixed">
+        <script>
+            // Restore the collapsed side navigation before the first paint (desktop only: on small screens the same class opens it as an overlay)
+            if (localStorage.getItem('sidenavCollapsed') === '1' && matchMedia('(min-width: 992px)').matches) {
+                document.body.classList.add('sb-sidenav-toggled');
+            }
+        </script>
         <nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark">
             <a class="navbar-brand ps-3" href="index.php">
 				<i class="fa-solid fa-terminal" aria-hidden="true"></i>&nbsp;<code>vernusset.ovh</code>
