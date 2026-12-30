@@ -18,8 +18,7 @@ php -r 'echo password_hash(hash("sha256", "<password>"), PASSWORD_DEFAULT), PHP_
 
 ## pyload.json
 
-pyLoad overlay specific configuration.
+pyLoad overlay specific configuration. Requires a recent pyload-ng with API keys support (e.g. 0.5.0b3.dev102): its API no longer accepts logging in with a username and password.
 
 - `url`: pyLoad base URL.
-- `username` / `password`: pyLoad credentials, used to open a pyLoad session (logged in again automatically when it expires).
-- `apiKey` (optional): pyLoad API key (`pl_…`, pyload-ng with API keys support). When set, it is sent in the `X-API-Key` header and `username` / `password` are not used.
+- `apiKey`: pyLoad API key (`pl_…`), sent in the `X-API-Key` header. Create it in pyLoad's web interface as an admin: *Settings* → *Users* → user menu → *Manage API Keys*. The key's user needs the *Add*, *Delete*, *Status*, *List*, *Modify* and *Settings* permissions (restarting pyLoad requires an admin user).

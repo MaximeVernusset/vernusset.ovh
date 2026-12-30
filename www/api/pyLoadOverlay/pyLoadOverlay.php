@@ -1,44 +1,35 @@
 <?php
 require_once __DIR__.'/../api.php';
 
-// pyload APIs: https://github.com/pyload/pyload/wiki/module.Api.Api
-define('API_ABORT_DOWNLOAD', '/json/abort_link?id=%d');
-define('API_ADD_FILES_TO_PACKAGE', '/api/add_files/%s');
+// pyload-ng API (/api/<function>): each function only accepts its own HTTP method (GET or POST)
+define('API_ADD_FILES_TO_PACKAGE', '/api/add_files');
 define('API_ADD_PACKAGE_WITH_NAME', '/api/add_package');
-define('API_ADD_PACKAGE_WITHOUT_NAME', '/api/generateAndAddPackages');
+define('API_ADD_PACKAGE_WITHOUT_NAME', '/api/generate_and_add_packages');
 define('API_CLEAN_QUEUE', '/api/delete_finished');
-define('API_DELETE_FILE', '/api/delete_files/[%d]');
-define('API_GET_CURRENT_DOWNLOADS', '/api/statusDownloads');
-define('API_GET_QUEUE', '/api/getQueue');
-define('API_GET_QUEUE_DATA', '/api/getQueueData');
-define('API_GET_SERVER_CONFIG', '/api/getConfig');
-define('API_GET_SERVER_STATUS', '/api/statusServer');
-define('API_LOGIN', '/api/login');
-define('API_MOVE_PACKAGE', '/json/move_package?id=%d&dest=%d');
-define('API_PAUSE_DOWNLOAD', '/api/pauseServer');
-define('API_POST_CONFIG', '/json/save_config?category=core');
-define('API_RESTART_FILE', '/api/restart_file/%d');
+define('API_DELETE_FILES', '/api/delete_files');
+define('API_GET_CURRENT_DOWNLOADS', '/api/status_downloads');
+define('API_GET_QUEUE', '/api/get_queue');
+define('API_GET_QUEUE_DATA', '/api/get_queue_data');
+define('API_GET_SERVER_CONFIG', '/api/get_config');
+define('API_GET_SERVER_STATUS', '/api/status_server');
+define('API_PAUSE_DOWNLOAD', '/api/pause_server');
+define('API_RESTART_FILE', '/api/restart_file');
 define('API_RESTART_SERVER', '/api/restart');
-define('API_START_DOWNLOAD', '/api/unpauseServer');
+define('API_SET_CONFIG_VALUE', '/api/set_config_value');
+define('API_START_DOWNLOAD', '/api/unpause_server');
+define('API_STOP_DOWNLOADS', '/api/stop_downloads');
 define('API_KEY', 'apiKey');
 define('API_KEY_HEADER', 'X-API-Key');
-define('AUTHENTICATED', 'authenticated');
 define('CURL_TIMEOUT_ERRNO', 28);
+define('DESTINATION_QUEUE', 1);
 define('FILE_ID', 'fileId');
-define('HEADER_SET_COOKIE', 'Set-Cookie:');
-define('LEGACY_PYLOAD_SESSION', 'pyload_session');
+define('LEGACY_PYLOAD_SESSION_KEYS', ['pyloadCookie', 'pyload_session']);
 define('MAX_PARALLEL_DOWNLOADS', 'maxParallelDownloads');
 define('NAME', 'name');
 define('PACKAGE_ID', 'pid');
 define('PACKAGES_IDS', 'packageIds');
-define('PARAM_LIMIT_SPEED', 'download|limit_speed');
-define('PARAM_MAX_DOWNLOADS', 'download|max_downloads');
-define('PARAM_SPEED_LIMIT', 'download|max_speed');
-define('PYLOAD_COOKIE', 'pyloadCookie');
-define('PYLOAD_SESSION_COOKIE_PREFIX', 'pyload_session');
 define('SPEED_LIMIT', 'speedLimit');
 define('SPLIT_REGEX', '/(\r\n)|\r|\n/');
-define('USERNAME', 'username');
 
 class BadRequestException extends Exception {
 }
@@ -61,48 +52,43 @@ function buildHeader($name, $value) {
 }
 
 /**
- * Keeps the pyLoad session cookie ("name=value") whenever pyLoad sets or renews it.
+ * Calls pyLoad, authenticated with the configured API key (pyload-ng no longer supports logging in through its API).
+ * POST parameters are sent as a JSON body, so that pyLoad passes them as is to the API function.
+ * Returns the decoded JSON response, throws a PyLoadException when pyLoad fails.
  */
-function extractPyLoadSessionCookie($header) {
-	if (stripos($header, HEADER_SET_COOKIE) !== 0) {
-		return;
+function pyLoadCall($method, $apiPath, $params = []) {
+	$apiKey = getPyLoadConfig(API_KEY);
+	if (!is_string($apiKey) || $apiKey === '') {
+		throw new PyLoadException('pyLoad API key is not configured', HTTP_INTERNAL_ERROR);
 	}
-	$cookie = trim(explode(';', substr($header, strlen(HEADER_SET_COOKIE)), 2)[0]);
-	$cookieParts = explode('=', $cookie, 2);
-	if (count($cookieParts) === 2 && strpos($cookieParts[0], PYLOAD_SESSION_COOKIE_PREFIX) === 0) {
-		if ($cookieParts[1] === '') {
-			unset($GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE]);
-		} else {
-			$GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE] = $cookie;
-		}
+	$headers = [buildHeader(API_KEY_HEADER, $apiKey), buildHeader('Accept', 'application/json')];
+	$body = '';
+	if ($method !== HTTP_GET) {
+		$headers[] = buildHeader('Content-Type', 'application/json');
+		$body = json_encode((object) $params, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 	}
-}
 
-function pyLoadRequest($method, $apiPath, $data, $headers) {
-	$result = httpRequest($method, getPyLoadConfig(URL).$apiPath, $headers, $data, function($curl, $header) {
-		extractPyLoadSessionCookie($header);
-		return strlen($header);
-	});
+	$result = httpRequest($method, getPyLoadConfig(URL).$apiPath, $headers, $body);
 	if ($result['body'] === false) {
 		if ($result['errno'] === CURL_TIMEOUT_ERRNO) {
 			throw new PyLoadException('pyLoad did not respond in time', HTTP_GATEWAY_TIMEOUT);
 		}
 		throw new PyLoadException('pyLoad is unreachable');
 	}
-	if ($result['status'] === HTTP_TOO_MANY_REQUESTS) {
-		throw new PyLoadException('pyLoad rate limit reached', HTTP_SERVICE_UNAVAILABLE);
-	}
-	return $result;
-}
-
-function isPyLoadAuthenticationFailure($result) {
-	// pyLoad answers 401/403 on its API and redirects to its login page on its web routes
-	return in_array($result['status'], [HTTP_UNAUTHORIZED, HTTP_FORBIDDEN], true) || intdiv($result['status'], 100) === 3;
+	return decodePyLoadResponse($result);
 }
 
 function decodePyLoadResponse($result) {
-	if (intdiv($result['status'], 100) !== 2) {
-		throw new PyLoadException('pyLoad returned HTTP '.$result['status']);
+	$status = $result['status'];
+	if ($status === HTTP_UNAUTHORIZED) {
+		// Invalid, expired or revoked API key, or a key whose user lacks the required permission
+		throw new PyLoadException('pyLoad rejected the API key (invalid, expired or missing permission)');
+	}
+	if ($status === HTTP_TOO_MANY_REQUESTS) {
+		throw new PyLoadException('pyLoad rate limit reached', HTTP_SERVICE_UNAVAILABLE);
+	}
+	if (intdiv($status, 100) !== 2) {
+		throw new PyLoadException('pyLoad returned HTTP '.$status);
 	}
 	if (trim($result['body']) === '') {
 		return null;
@@ -112,43 +98,6 @@ function decodePyLoadResponse($result) {
 		throw new PyLoadException('Invalid response from pyLoad');
 	}
 	return $decoded;
-}
-
-function loginPyLoad() {
-	unset($GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE], $GLOBALS[CUSTOM_SESSION][LEGACY_PYLOAD_SESSION]);
-	$result = pyLoadRequest(HTTP_POST, API_LOGIN, array(
-		USERNAME => getPyLoadConfig(USERNAME),
-		PASSWORD => getPyLoadConfig(PASSWORD)
-	), []);
-	$response = $result['status'] === HTTP_OK ? json_decode($result['body'], true) : null;
-	if (!is_array($response) || empty($response[AUTHENTICATED]) || empty($GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE])) {
-		unset($GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE]);
-		throw new PyLoadException('pyLoad authentication failed');
-	}
-}
-
-/**
- * Calls pyLoad, authenticated with the configured API key, or else with a pyLoad session (logged in again once if it expired).
- * Returns the decoded JSON response, throws a PyLoadException when pyLoad fails.
- */
-function pyLoadCall($method, $apiPath, $data = []) {
-	$apiKey = getPyLoadConfig(API_KEY);
-	if (!empty($apiKey)) {
-		$result = pyLoadRequest($method, $apiPath, $data, [buildHeader(API_KEY_HEADER, $apiKey)]);
-	} else {
-		if (empty($GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE])) {
-			loginPyLoad();
-		}
-		$result = pyLoadRequest($method, $apiPath, $data, [buildHeader('Cookie', $GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE])]);
-		if (isPyLoadAuthenticationFailure($result)) {
-			loginPyLoad();
-			$result = pyLoadRequest($method, $apiPath, $data, [buildHeader('Cookie', $GLOBALS[CUSTOM_SESSION][PYLOAD_COOKIE])]);
-		}
-	}
-	if (isPyLoadAuthenticationFailure($result)) {
-		throw new PyLoadException('pyLoad authentication failed');
-	}
-	return decodePyLoadResponse($result);
 }
 
 /**
@@ -180,7 +129,11 @@ function handlePyLoadEndpoint($httpMethod, callable $action) {
 		http_response_code($e->getCode());
 		$response[MESSAGE] = $e->getMessage();
 	}
-	// Saved even on failure, to keep the last activity time and a renewed pyLoad session cookie
+	// pyLoad session cookies stored by previous versions are useless now
+	foreach (LEGACY_PYLOAD_SESSION_KEYS as $legacyKey) {
+		unset($GLOBALS[CUSTOM_SESSION][$legacyKey]);
+	}
+	// Saved even on failure, to keep the last activity time
 	customSession_save();
 	echo json_encode($response);
 	exit();
@@ -202,90 +155,86 @@ function requirePostedNumber($name, $allowEmpty = false) {
 }
 
 function postDownloadLinks($links, $packageName = null) {
-	$apiToCall = API_ADD_PACKAGE_WITHOUT_NAME;
-	$needToMovePackageToQueue = true;
-	$formData = [];
-
-	if ($packageName != null) {
-		$downloadQueue = pyLoadCall(HTTP_POST, API_GET_QUEUE);
-		if (!is_array($downloadQueue)) {
-			throw new PyLoadException('Invalid response from pyLoad');
-		}
-		$existingPackageWithSameName = array_filter($downloadQueue, function($package) use ($packageName) {
-			return isset($package[NAME]) && $package[NAME] == $packageName;
-		});
-
-		if (count($existingPackageWithSameName) > 0) {
-			$apiToCall = sprintf(API_ADD_FILES_TO_PACKAGE, array_values($existingPackageWithSameName)[0][PACKAGE_ID]);
-		} else {
-			$apiToCall = API_ADD_PACKAGE_WITH_NAME;
-			$formData[NAME] = '"'.$packageName.'"';
-		}
-		$needToMovePackageToQueue = false;
+	if ($packageName == null) {
+		return pyLoadCall(HTTP_POST, API_ADD_PACKAGE_WITHOUT_NAME, array(
+			LINKS => $links,
+			'dest' => DESTINATION_QUEUE
+		));
 	}
 
-	$formData[LINKS] = json_encode($links, JSON_UNESCAPED_SLASHES);
-	$packageIds = pyLoadCall(HTTP_POST, $apiToCall, $formData);
-	if ($needToMovePackageToQueue && is_array($packageIds) && isset($packageIds[0])) {
-		movePackageToQueue($packageIds[0]);
+	$downloadQueue = pyLoadCall(HTTP_GET, API_GET_QUEUE);
+	if (!is_array($downloadQueue)) {
+		throw new PyLoadException('Invalid response from pyLoad');
 	}
-	return $packageIds;
+	$existingPackageWithSameName = array_filter($downloadQueue, function($package) use ($packageName) {
+		return isset($package[NAME]) && $package[NAME] == $packageName;
+	});
+
+	if (count($existingPackageWithSameName) > 0) {
+		$packageId = array_values($existingPackageWithSameName)[0][PACKAGE_ID];
+		pyLoadCall(HTTP_POST, API_ADD_FILES_TO_PACKAGE, array(
+			'package_id' => $packageId,
+			LINKS => $links
+		));
+		return [$packageId];
+	}
+	return pyLoadCall(HTTP_POST, API_ADD_PACKAGE_WITH_NAME, array(
+		NAME => $packageName,
+		LINKS => $links,
+		'dest' => DESTINATION_QUEUE
+	));
 }
 
-function postPyLoadConfig($params = []) {
-	return pyLoadCall(HTTP_POST, API_POST_CONFIG, $params);
-}
-
-function simpleCommand($apiToCall) {
-	return pyLoadCall(HTTP_GET, $apiToCall);
-}
-
-function movePackageToQueue($packageId) {
-	return simpleCommand(sprintf(API_MOVE_PACKAGE, $packageId, 1));
+function setPyLoadConfigValue($category, $option, $value) {
+	return pyLoadCall(HTTP_POST, API_SET_CONFIG_VALUE, array(
+		'category' => $category,
+		'option' => $option,
+		'value' => $value
+	));
 }
 
 function getServerStatus() {
-	return simpleCommand(API_GET_SERVER_STATUS);
+	return pyLoadCall(HTTP_GET, API_GET_SERVER_STATUS);
 }
 
 function getQueueData() {
-	return simpleCommand(API_GET_QUEUE_DATA);
+	return pyLoadCall(HTTP_GET, API_GET_QUEUE_DATA);
 }
 
 function getPyloadServerConfig() {
-	return simpleCommand(API_GET_SERVER_CONFIG);
+	return pyLoadCall(HTTP_GET, API_GET_SERVER_CONFIG);
 }
 
 function getCurrentDownloads() {
-	return simpleCommand(API_GET_CURRENT_DOWNLOADS);
+	return pyLoadCall(HTTP_GET, API_GET_CURRENT_DOWNLOADS);
 }
 
 function startDownload() {
-	return simpleCommand(API_START_DOWNLOAD);
+	return pyLoadCall(HTTP_POST, API_START_DOWNLOAD);
 }
 
 function pauseDownload() {
-	return simpleCommand(API_PAUSE_DOWNLOAD);
+	return pyLoadCall(HTTP_POST, API_PAUSE_DOWNLOAD);
 }
 
 function restartServer() {
-	return simpleCommand(API_RESTART_SERVER);
+	return pyLoadCall(HTTP_POST, API_RESTART_SERVER);
 }
 
 function cleanQueue() {
-	return simpleCommand(API_CLEAN_QUEUE);
+	return pyLoadCall(HTTP_POST, API_CLEAN_QUEUE);
 }
 
 function abortDownload($fileId) {
-	return simpleCommand(sprintf(API_ABORT_DOWNLOAD, $fileId));
+	return pyLoadCall(HTTP_POST, API_STOP_DOWNLOADS, array('file_ids' => [$fileId]));
 }
 
 function deleteFile($fileId) {
-	return simpleCommand(sprintf(API_DELETE_FILE, $fileId));
+	return pyLoadCall(HTTP_POST, API_DELETE_FILES, array('file_ids' => [$fileId]));
 }
 
 function restartFile($fileId) {
-	return simpleCommand(sprintf(API_RESTART_FILE, $fileId));
+	return pyLoadCall(HTTP_POST, API_RESTART_FILE, array('file_id' => $fileId));
 }
 
 function getDownloadConfig() {
@@ -297,14 +246,10 @@ function getDownloadConfig() {
 }
 
 function limitSpeed($speedLimit) {
-	return postPyLoadConfig(array(
-		PARAM_SPEED_LIMIT => $speedLimit,
-		PARAM_LIMIT_SPEED => $speedLimit > 0
-	));
+	setPyLoadConfigValue('download', 'max_speed', $speedLimit);
+	return setPyLoadConfigValue('download', 'limit_speed', $speedLimit > 0);
 }
 
 function setMaxParallelDownloads($maxParallelDownloads) {
-	return postPyLoadConfig(array(
-		PARAM_MAX_DOWNLOADS => $maxParallelDownloads
-	));
+	return setPyLoadConfigValue('download', 'max_downloads', $maxParallelDownloads);
 }

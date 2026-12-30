@@ -28,9 +28,12 @@ function httpRequest($method, $url, $headers = [], $data = [], $responseHeadersC
 		CURLOPT_FOLLOWLOCATION => false,
 		CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
 		CURLOPT_CUSTOMREQUEST => $method,
-		CURLOPT_HTTPHEADER => $headers,
-		CURLOPT_POSTFIELDS => http_build_query($data)
+		CURLOPT_HTTPHEADER => $headers
 	));
+	if ($method !== HTTP_GET) {
+		// A string is sent as is (e.g. a JSON body), an array as form fields
+		curl_setopt($curl, CURLOPT_POSTFIELDS, is_string($data) ? $data : http_build_query($data));
+	}
 	if (null != $responseHeadersCallback) {
 		curl_setopt($curl, CURLOPT_HEADERFUNCTION, $responseHeadersCallback);
 	}
