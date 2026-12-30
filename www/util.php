@@ -13,13 +13,17 @@ define('DEFAULT_PAGE', 'index.php');
 define('GENERAL_CONFIG_FILE', 'config.json');
 define('HASH_ALGO', 'sha256');
 define('HASHED_PASSWORD', 'hashedPassword');
+define('HTTP_BAD_GATEWAY', 502);
 define('HTTP_BAD_REQUEST', 400);
 define('HTTP_FORBIDDEN', 403);
+define('HTTP_GATEWAY_TIMEOUT', 504);
 define('HTTP_INTERNAL_ERROR', 500);
 define('HTTP_METHOD_NOT_ALLOWED', 405);
 define('HTTP_NOT_FOUND', 404);
 define('HTTP_OK', 200);
+define('HTTP_SERVICE_UNAVAILABLE', 503);
 define('HTTP_TOO_MANY_REQUESTS', 429);
+define('HTTP_UNAUTHORIZED', 401);
 define('IS_CONNECTED', 'isConnected');
 define('LAST_REQUEST', 'lastRequest');
 define('LINKS', 'links');
@@ -138,11 +142,14 @@ function cleanExpiredCustomSessions() {
 }
 
 function loadConfig($configFile) {
-	$config = null;
-	if ($configFile !== USERS_FILE) {
-		$config = json_decode(file_get_contents(CONFIG_DIR.$configFile), true);
+	static $cache = [];
+	if ($configFile === USERS_FILE) {
+		return null;
 	}
-	return $config;
+	if (!array_key_exists($configFile, $cache)) {
+		$cache[$configFile] = json_decode(file_get_contents(CONFIG_DIR.$configFile), true);
+	}
+	return $cache[$configFile];
 }
 
 function clearSessionAndCookie() {

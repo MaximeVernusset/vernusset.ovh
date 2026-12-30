@@ -41,6 +41,7 @@
 
     const byId = id => document.getElementById(id);
     const els = {
+        section: byId('pyLoadOverlay-monitor-section'),
         playButton: byId('play-button'),
         pauseButton: byId('pause-button'),
         restartButton: byId('restart-button'),
@@ -273,6 +274,7 @@
 
     function setConnectionLost(lost, error) {
         els.connectionState.hidden = !lost;
+        els.section.classList.toggle('stale', lost);
         if (lost === state.connectionLost) {
             return;
         }

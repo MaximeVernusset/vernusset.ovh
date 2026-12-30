@@ -1,10 +1,6 @@
 <?php
 require_once __DIR__.'/../monitor.php';
 
-if (isConnected() && hasAuthorities([PYLOAD])) {
-	http_response_code(HTTP_OK);
-	$response[MESSAGE] = 'Current downloads';
-	$response[DATA]['currentDownloads'] = getCurrentDownloads();
-}
-
-saveSessionAndReturnResponse($response);
+handlePyLoadEndpoint(HTTP_GET, function() {
+	return ['Current downloads', ['currentDownloads' => getCurrentDownloads()]];
+});

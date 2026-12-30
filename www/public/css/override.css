@@ -32,6 +32,15 @@
     transition: width 0.6s ease;
 }
 
+#pyLoadOverlay-monitor-section :is(#server-counts, #current-downloads, #download-speed, #queue-table) {
+    transition: opacity 0.3s ease;
+}
+
+/* Data shown while pyLoad is unreachable is outdated */
+#pyLoadOverlay-monitor-section.stale :is(#server-counts, #current-downloads, #download-speed, #queue-table) {
+    opacity: 0.45;
+}
+
 #pyLoadOverlay-monitor-section .sort-button {
     padding: 0;
     border: 0;

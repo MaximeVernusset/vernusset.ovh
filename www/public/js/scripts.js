@@ -35,10 +35,18 @@ class ApiError extends Error {
 }
 
 /**
+ * Sends the user to the login page, coming back to `returnUrl` (a URL of this site) once logged in.
+ */
+function redirectToLogin(returnUrl = window.location.pathname + window.location.search) {
+    window.location.href = `index.php?action=login&redirectUrl=${encodeURIComponent(returnUrl)}`;
+}
+
+/**
  * Calls an internal API. GET params are sent as query string, POST params as form-urlencoded body.
  * Resolves with the parsed JSON response, rejects with an ApiError when the HTTP status is not 2xx.
+ * When the site session has expired (HTTP 401), redirects to the login page unless `redirectOnUnauthorized` is false.
  */
-async function callApi(method, apiPath, params = {}) {
+async function callApi(method, apiPath, params = {}, {redirectOnUnauthorized = true} = {}) {
     const searchParams = new URLSearchParams(params);
     const isPost = method === 'POST';
     const query = !isPost && searchParams.size > 0 ? `?${searchParams}` : '';
@@ -54,6 +62,9 @@ async function callApi(method, apiPath, params = {}) {
         throw new ApiError(0, 'Network error', null);
     }
     const body = await response.json().catch(() => null);
+    if (response.status === 401 && redirectOnUnauthorized) {
+        redirectToLogin();
+    }
     if (!response.ok) {
         throw new ApiError(response.status, body?.message || response.statusText || `HTTP ${response.status}`, body);
     }

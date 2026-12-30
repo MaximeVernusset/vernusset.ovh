@@ -1,12 +1,6 @@
 <?php
 require_once __DIR__.'/../monitor.php';
 
-requireSafePost();
-
-if (isConnected() && hasAuthorities([PYLOAD])) {
-	http_response_code(HTTP_OK);
-	$response[MESSAGE] = 'Queue cleaned';
-	$response[DATA][PACKAGES_IDS] = cleanQueue();
-}
-
-saveSessionAndReturnResponse($response);
+handlePyLoadEndpoint(HTTP_POST, function() {
+	return ['Queue cleaned', [PACKAGES_IDS => cleanQueue()]];
+});

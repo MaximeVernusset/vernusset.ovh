@@ -19,7 +19,8 @@
         document.getElementById('collector-form').addEventListener('submit', event => {
             event.preventDefault();
             const submitButton = document.getElementById('submitButton');
-            callApi('POST', 'api/pyLoadOverlay/collect/', new FormData(event.target))
+            const formData = new FormData(event.target);
+            callApi('POST', 'api/pyLoadOverlay/collect/', formData, {redirectOnUnauthorized: false})
                 .then(() => {
                     submitButton.classList.add('btn-success');
                     setTimeout(() => {
@@ -27,6 +28,15 @@
                     }, 400);
                 })
                 .catch(error => {
+                    if (error.status === 401) {
+                        // Comes back to this page with the typed package name and links once logged in again
+                        const links = String(formData.get('<?=LINKS?>') ?? '').split(/\r\n|\r|\n/).map(link => link.trim()).filter(Boolean);
+                        const returnUrl = new URL(window.location.href);
+                        returnUrl.searchParams.set('<?=PACKAGE_NAME?>', formData.get('<?=PACKAGE_NAME?>') ?? '');
+                        returnUrl.searchParams.set('<?=LINKS?>', JSON.stringify(links));
+                        redirectToLogin(returnUrl.pathname + returnUrl.search);
+                        return;
+                    }
                     const toastSection = document.getElementById('toast');
                     toastSection.textContent = error.message;
                     submitButton.classList.add('btn-danger');
