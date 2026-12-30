@@ -1,5 +1,4 @@
 {
     "url": "**URL/IP:PORT**",
-    "username": "**username**",
-    "password": "**password**"
+    "apiKey": "**API_KEY**"
 }
