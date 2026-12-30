@@ -36,7 +36,7 @@ saveSessionAndReturnResponse($response);
 
 /**
  * $password is the SHA-256 of the user password, computed client side.
- * Stored hashes are either password_hash() of that value, or legacy sha256 of that value (upgraded on successful login).
+ * Stored hashes are password_hash() of that value.
  */
 function authenticate($user, $password) {
 	$users = loadUsers();
@@ -45,19 +45,8 @@ function authenticate($user, $password) {
 		password_verify($password, DUMMY_PASSWORD_HASH);
 		return false;
 	}
-
-	if (!empty(password_get_info($storedHash)['algo'])) {
-		$isValid = password_verify($password, $storedHash);
-		$needsRehash = $isValid && password_needs_rehash($storedHash, PASSWORD_DEFAULT);
-	} else {
-		$isValid = hash_equals(strtolower($storedHash), hash(HASH_ALGO, $password));
-		$needsRehash = $isValid;
-	}
-	if (!$isValid) {
+	if (!password_verify($password, $storedHash)) {
 		return false;
-	}
-	if ($needsRehash) {
-		upgradePasswordHash($user, $password);
 	}
 
 	customSession_regenerate();
@@ -67,33 +56,6 @@ function authenticate($user, $password) {
 	$GLOBALS[CUSTOM_SESSION][AUTHORITIES] = $users[$user][AUTHORITIES];
 	$GLOBALS[CUSTOM_SESSION][LAST_REQUEST] = time();
 	return true;
-}
-
-/**
- * Replaces the user's stored hash by a password_hash() one. Failure is logged but does not prevent login.
- */
-function upgradePasswordHash($user, $password) {
-	$usersFile = CONFIG_DIR.USERS_FILE;
-	$users = loadUsers();
-	if (!is_array($users) || !isset($users[$user])) {
-		return;
-	}
-	$users[$user][HASHED_PASSWORD] = password_hash($password, PASSWORD_DEFAULT);
-	$json = json_encode($users, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-	$tmpFile = $usersFile.'.'.bin2hex(random_bytes(4)).'.tmp';
-	$permissions = fileperms($usersFile);
-	if ($json === false || file_put_contents($tmpFile, $json.PHP_EOL, LOCK_EX) === false) {
-		error_log('Unable to upgrade password hash: cannot write '.$tmpFile);
-		return;
-	}
-	if ($permissions !== false) {
-		chmod($tmpFile, $permissions & 0777);
-	}
-	if (!rename($tmpFile, $usersFile)) {
-		unlink($tmpFile);
-		error_log('Unable to upgrade password hash: cannot replace '.$usersFile);
-	}
 }
 
 function getLoginThrottleFile() {

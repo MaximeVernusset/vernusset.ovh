@@ -23,7 +23,6 @@ define('API_KEY_HEADER', 'X-API-Key');
 define('CURL_TIMEOUT_ERRNO', 28);
 define('DESTINATION_QUEUE', 1);
 define('FILE_ID', 'fileId');
-define('LEGACY_PYLOAD_SESSION_KEYS', ['pyloadCookie', 'pyload_session']);
 define('MAX_PARALLEL_DOWNLOADS', 'maxParallelDownloads');
 define('NAME', 'name');
 define('PACKAGE_ID', 'pid');
@@ -128,10 +127,6 @@ function handlePyLoadEndpoint($httpMethod, callable $action) {
 	} catch (PyLoadException $e) {
 		http_response_code($e->getCode());
 		$response[MESSAGE] = $e->getMessage();
-	}
-	// pyLoad session cookies stored by previous versions are useless now
-	foreach (LEGACY_PYLOAD_SESSION_KEYS as $legacyKey) {
-		unset($GLOBALS[CUSTOM_SESSION][$legacyKey]);
 	}
 	// Saved even on failure, to keep the last activity time
 	customSession_save();
