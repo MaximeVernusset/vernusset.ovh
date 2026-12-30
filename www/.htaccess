@@ -6,9 +6,14 @@ RewriteRule .* https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
 <IfModule mod_headers.c>
 Header set X-Frame-Options "DENY"
-Header set X-XSS-Protection "1; mode=block"
 Header set X-Content-Type-Options "nosniff"
 Header set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 Header set Referrer-Policy "same-origin"
+Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+Header set Cross-Origin-Opener-Policy "same-origin"
+Header always unset X-XSS-Protection
+<If "%{REQUEST_URI} =~ m#^/public/vendor/#">
+Header set Cache-Control "public, max-age=31536000, immutable"
+</If>
 </IfModule>
