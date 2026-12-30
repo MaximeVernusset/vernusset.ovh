@@ -49,9 +49,6 @@
                         <canvas id="download-speed" aria-label="Download speed over the last minute" role="img"></canvas>
                     </div>
                 </div>
-                <div class="card-footer text-center small">
-                    <a href="<?=htmlspecialchars((string)getConfig(URL, PYLOAD_CONFIG_FILE))?>"><i class="fa-solid fa-sliders" aria-hidden="true"></i>&nbsp;pyLoad interface</a>
-                </div>
             </section>
         </div>
     </div>
