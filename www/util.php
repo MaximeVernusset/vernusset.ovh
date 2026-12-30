@@ -64,11 +64,18 @@ function customSession_start() {
 	$sessionFileName = SESSIONS_DIR.$customSid;
 	if (is_file($sessionFileName)) {
 		$session = openSessionFile($sessionFileName);
-		if (is_array($session)) {
+		if (is_array($session) && !isSessionExpired($session)) {
 			$GLOBALS[CUSTOM_SESSION] = $session;
 			$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID] = $customSid;
+		} else {
+			@unlink($sessionFileName);
 		}
 	}
+}
+
+function isSessionExpired($session) {
+	return !isset($session[LAST_REQUEST]) || !is_int($session[LAST_REQUEST])
+		|| $session[LAST_REQUEST] + getConfig(SESSION_TIMEOUT) * 60 < time();
 }
 
 function generateSessionId() {
@@ -94,6 +101,13 @@ function customSession_save() {
 		return;
 	}
 	$sessionFileName = SESSIONS_DIR.$GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID];
+	if (!isset($GLOBALS[CUSTOM_SESSION][LAST_REQUEST])) {
+		// Anonymous session: nothing worth persisting
+		if (is_file($sessionFileName)) {
+			@unlink($sessionFileName);
+		}
+		return;
+	}
 	file_put_contents($sessionFileName, base64_encode(json_encode($GLOBALS[CUSTOM_SESSION])), LOCK_EX);
 }
 
@@ -127,13 +141,11 @@ function openSessionFile($sessionFileName) {
 function cleanExpiredCustomSessions() {
 	$rand = rand(0, 10);
 	if ($rand == 0) {
-		$now = time();
-		$timeout = getConfig(SESSION_TIMEOUT) * 60;
 		foreach (scandir(SESSIONS_DIR) as $sid) {
 			$sessionFileName = SESSIONS_DIR.$sid;
 			if (isValidSessionId($sid) && is_file($sessionFileName)) {
 				$session = openSessionFile($sessionFileName);
-				if (!isset($session[LAST_REQUEST]) || $session[LAST_REQUEST] + $timeout < $now) {
+				if (!is_array($session) || isSessionExpired($session)) {
 					unlink($sessionFileName);
 				}
 			}
@@ -182,15 +194,19 @@ function renewSessionCookie($lifetime) {
 }
 
 function isConnected() {
-	$now = time();
-	$timeout = getConfig(SESSION_TIMEOUT) * 60;
-	$isConnected = isset($GLOBALS[CUSTOM_SESSION][IS_CONNECTED]) && $GLOBALS[CUSTOM_SESSION][IS_CONNECTED];
-	$timedOut = !isset($GLOBALS[CUSTOM_SESSION][LAST_REQUEST]) || $GLOBALS[CUSTOM_SESSION][LAST_REQUEST] + $timeout < $now;
-	if ($isConnected && !$timedOut && !empty($GLOBALS[CUSTOM_SESSION][STAY_CONNECTED])) {
-		renewSessionCookie($timeout);
+	$isConnected = !empty($GLOBALS[CUSTOM_SESSION][IS_CONNECTED]);
+	if (!$isConnected || isSessionExpired($GLOBALS[CUSTOM_SESSION])) {
+		if ($isConnected) {
+			// Never let an expired session be revived (and saved) by a later request
+			$GLOBALS[CUSTOM_SESSION] = array(CUSTOM_SESSION_ID => $GLOBALS[CUSTOM_SESSION][CUSTOM_SESSION_ID]);
+		}
+		return false;
 	}
-	$GLOBALS[CUSTOM_SESSION][LAST_REQUEST] = $now;
-	return $isConnected && !$timedOut;
+	if (!empty($GLOBALS[CUSTOM_SESSION][STAY_CONNECTED])) {
+		renewSessionCookie(getConfig(SESSION_TIMEOUT) * 60);
+	}
+	$GLOBALS[CUSTOM_SESSION][LAST_REQUEST] = time();
+	return true;
 }
 
 function checkIsConnected() {
