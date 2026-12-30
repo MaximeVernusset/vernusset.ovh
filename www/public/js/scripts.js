@@ -1,37 +1,67 @@
 /*!
- * Start Bootstrap - SB Admin v6.0.0 (https://startbootstrap.com/templates/sb-admin)
- * Copyright 2013-2020 Start Bootstrap
- * Licensed under MIT (https://github.com/BlackrockDigital/startbootstrap-sb-admin/blob/master/LICENSE)
+ * Start Bootstrap - SB Admin v7.0.7 (https://startbootstrap.com/template/sb-admin)
+ * Copyright 2013-2023 Start Bootstrap
+ * Licensed under MIT (https://github.com/StartBootstrap/startbootstrap-sb-admin/blob/master/LICENSE)
  */
-(function($) {
-    "use strict";
-
-    // Add active state to sidbar nav links
-    var path = window.location.href; // because the 'href' property of the DOM element is the absolute path
-        $("#layoutSidenav_nav .sb-sidenav a.nav-link").each(function() {
-            if (this.href === path) {
-                $(this).addClass("active");
-            }
-        });
+window.addEventListener('DOMContentLoaded', () => {
+    // Add active state to sidebar nav links
+    document.querySelectorAll('#layoutSidenav_nav .sb-sidenav a.nav-link').forEach(link => {
+        if (link.href === window.location.href) {
+            link.classList.add('active');
+        }
+    });
 
     // Toggle the side navigation
-    $("#sidebarToggle").on("click", function(e) {
-        e.preventDefault();
-        $("body").toggleClass("sb-sidenav-toggled");
+    document.getElementById('sidebarToggle')?.addEventListener('click', event => {
+        event.preventDefault();
+        document.body.classList.toggle('sb-sidenav-toggled');
     });
-})(jQuery);
 
+    document.getElementById('themeToggle')?.addEventListener('click', () => {
+        const theme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-bs-theme', theme);
+        localStorage.setItem('theme', theme);
+        document.dispatchEvent(new CustomEvent('themechange', {detail: {theme}}));
+    });
+});
 
-function callApi(method, apiPath, params = {}) {
-    switch(method) {
-        case 'GET': return $.get(apiPath, params);
-        case 'POST': return $.post(apiPath, params);
-        default: return $.get(apiPath, params);
+class ApiError extends Error {
+    constructor(status, message, body = null) {
+        super(message);
+        this.name = 'ApiError';
+        this.status = status;
+        this.body = body;
     }
+}
+
+/**
+ * Calls an internal API. GET params are sent as query string, POST params as form-urlencoded body.
+ * Resolves with the parsed JSON response, rejects with an ApiError when the HTTP status is not 2xx.
+ */
+async function callApi(method, apiPath, params = {}) {
+    const searchParams = new URLSearchParams(params);
+    const isPost = method === 'POST';
+    const query = !isPost && searchParams.size > 0 ? `?${searchParams}` : '';
+    let response;
+    try {
+        response = await fetch(apiPath + query, {
+            method: isPost ? 'POST' : 'GET',
+            body: isPost ? searchParams : undefined,
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        });
+    } catch (error) {
+        throw new ApiError(0, 'Network error', null);
+    }
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+        throw new ApiError(response.status, body?.message || response.statusText || `HTTP ${response.status}`, body);
+    }
+    return body;
 }
 
 function logout() {
     callApi('POST', 'api/logout/')
-        .done(() => window.location = 'index.php')
-        .fail(() => console.log('Failed to logout'));
+        .then(() => window.location = 'index.php')
+        .catch(() => console.log('Failed to logout'));
 }

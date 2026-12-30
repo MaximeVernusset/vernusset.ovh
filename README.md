@@ -11,8 +11,9 @@ Based on [SB Admin](https://github.com/StartBootstrap/startbootstrap-sb-admin) B
 
 ### Frontend
 
-- Bootstrap
-- jQuery & Vanilla JS
+- Bootstrap 5 (SB Admin 7 layout, light/dark theme)
+- Vanilla JS
+- Chart.js, Font Awesome
 
 ## Features
 

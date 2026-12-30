@@ -1,40 +1,40 @@
 <div id="pyLoadOverlay-collector-section">
     <div class="row">
         <form id="collector-form" class="w-100">
-            <div class="form-group">
+            <div class="mb-3">
                 <input id="<?=PACKAGE_NAME?>" class="form-control" name="<?=PACKAGE_NAME?>" placeholder="Package name" value="<?=$packageName?>">
             </div>
-            <div class="form-group">
+            <div class="mb-3">
                 <textarea id="<?=LINKS?>" class="form-control" name="<?=LINKS?>" placeholder="Links" rows="<?=count($links) + 1?>" autofocus><?=join(PHP_EOL, $links)?></textarea>
-                <small class="form-text text-muted">List of download links (<code>http(s)://...</code>)</small>
+                <div class="form-text">List of download links (<code>http(s)://...</code>)</div>
             </div>
-            <input type="submit" id="submitButton" class="btn btn-primary" value="Submit" onclick="postLinks(event)">
+            <input type="submit" id="submitButton" class="btn btn-primary" value="Submit">
         </form>
     </div>
     <div class="row">
-        <p id="toast" class="text-muted"></p>
+        <p id="toast" class="text-body-secondary"></p>
     </div>
 
     <script>
-        function postLinks(event) {
+        document.getElementById('collector-form').addEventListener('submit', event => {
             event.preventDefault();
-            const submitButton = $('#submitButton');
-            $.post('api/pyLoadOverlay/collect/', $('#collector-form').serialize(), null, 'json')
-                .fail((response) => {
-                    const toastSection = $('#toast');
-                    toastSection.text(response.statusText);
-                    submitButton.addClass('btn-danger');
-                    setTimeout(() => {
-                        submitButton.removeClass('btn-danger');
-                        toastSection.empty();
-                    }, 2500);
-                })
-                .done((response) => {
-                    submitButton.addClass('btn-success');
+            const submitButton = document.getElementById('submitButton');
+            callApi('POST', 'api/pyLoadOverlay/collect/', new FormData(event.target))
+                .then(() => {
+                    submitButton.classList.add('btn-success');
                     setTimeout(() => {
                         document.location = 'index.php?action=pyload/monitor';
                     }, 400);
+                })
+                .catch(error => {
+                    const toastSection = document.getElementById('toast');
+                    toastSection.textContent = error.message;
+                    submitButton.classList.add('btn-danger');
+                    setTimeout(() => {
+                        submitButton.classList.remove('btn-danger');
+                        toastSection.textContent = '';
+                    }, 2500);
                 });
-        }
+        });
     </script>
 </div>

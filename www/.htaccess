@@ -9,6 +9,6 @@ Header set X-Frame-Options "DENY"
 Header set X-XSS-Protection "1; mode=block"
 Header set X-Content-Type-Options "nosniff"
 Header set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
-Header set Content-Security-Policy "default-src https: 'unsafe-eval' 'unsafe-inline'; object-src 'none'"
+Header set Content-Security-Policy "default-src https: 'unsafe-eval' 'unsafe-inline'; img-src https: data:; object-src 'none'"
 Header edit Set-Cookie ^(.*)$ $1;HttpOnly;Secure
 </IfModule>

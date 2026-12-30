@@ -2,22 +2,22 @@
     <div class="row justify-content-center">
         <div class="col-lg-5">
             <div class="card shadow-lg border-0 rounded-lg mt-5">
-                <div class="card-header"><h3 class="text-center font-weight-light my-4">Login</h3></div>
+                <div class="card-header"><h3 class="text-center fw-light my-4">Login</h3></div>
                 <div class="card-body">
                     <form id="login-form" method="post">
-                        <div class="form-group">
-							<input type="text" id="<?=USER?>" class="form-control py-4" name="<?=USER?>" placeholder="Username" autofocus>
+                        <div class="mb-3">
+							<input type="text" id="<?=USER?>" class="form-control form-control-lg" name="<?=USER?>" placeholder="Username" autocomplete="username" autofocus>
 						</div>
-                        <div class="form-group">
-							<input type="password" id="<?=PASSWORD?>" class="form-control py-4" name="<?=PASSWORD?>" placeholder="Password">
+                        <div class="mb-3">
+							<input type="password" id="<?=PASSWORD?>" class="form-control form-control-lg" name="<?=PASSWORD?>" placeholder="Password" autocomplete="current-password">
 						</div>
-                        <div class="form-group">
-                            <div class="custom-control custom-checkbox">
+                        <div class="mb-3">
+                            <div class="form-check">
 								<input type="checkbox" class="form-check-input" id="<?=STAY_CONNECTED?>" name="<?=STAY_CONNECTED?>" checked>
 								<label class="form-check-label" for="<?=STAY_CONNECTED?>">Stay connected <small>(for <?=formatSessionTimeout()?>)</small></label>
 							</div>
                         </div>
-                        <div class="form-group d-flex align-items-center justify-content-between mt-4 mb-0">
+                        <div class="d-flex align-items-center justify-content-between mt-4 mb-0">
 							<input type="submit" id="submitButton" class="btn btn-primary w-100" value="Log in" onclick="login(event)">
 						</div>
                     </form>
@@ -34,9 +34,9 @@
     async function login(event) {
         event.preventDefault();
         const formData = new FormData();
-		formData.append('<?=USER?>', $('#<?=USER?>').val());
-		formData.append('<?=PASSWORD?>', await sha256($('#<?=PASSWORD?>').val()));
-        formData.append('<?=STAY_CONNECTED?>', $('#<?=STAY_CONNECTED?>').is(':checked'));
+		formData.append('<?=USER?>', document.getElementById('<?=USER?>').value);
+		formData.append('<?=PASSWORD?>', await sha256(document.getElementById('<?=PASSWORD?>').value));
+        formData.append('<?=STAY_CONNECTED?>', document.getElementById('<?=STAY_CONNECTED?>').checked);
         fetch('api/login/', {
 			method: 'POST',
 			body: formData
@@ -44,7 +44,7 @@
             if (response.ok) {
                 location.reload();
             } else {
-                $('#<?=PASSWORD?>').addClass('is-invalid');
+                document.getElementById('<?=PASSWORD?>').classList.add('is-invalid');
             }
         });
     }

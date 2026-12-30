@@ -1,5 +1,14 @@
-#pyLoadOverlay-monitor-section .remove-col-padding {
-    padding: 0;
+#themeToggle {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#themeToggle:hover {
+    color: #fff;
+}
+
+[data-bs-theme="dark"] #themeToggle .theme-icon-dark,
+[data-bs-theme="light"] #themeToggle .theme-icon-light {
+    display: none;
 }
 
 #pyLoadOverlay-monitor-section #speed-limit {
@@ -10,29 +19,44 @@
     width: 55px;
 }
 
-#pyLoadOverlay-monitor-section .download-status {
-    background-color: var(--light);
-}
-
-#pyLoadOverlay-monitor-section .abort-file {
-    color: var(--danger);
-}
-
-#pyLoadOverlay-monitor-section .abort-file:hover {
-    color: darkred;
+#pyLoadOverlay-monitor-section #queue-filter {
+    max-width: 20rem;
 }
 
 #pyLoadOverlay-monitor-section .file-name {
     font-size: 87.5%;
-    color: var(--pink);
+    color: var(--bs-code-color);
 }
 
-#pyLoadOverlay-monitor-section .restart-file {
-    color: var(--success);
+#pyLoadOverlay-monitor-section .progress-bar {
+    transition: width 0.6s ease;
 }
 
-#pyLoadOverlay-monitor-section .restart-file:hover {
-    color: green;
+#pyLoadOverlay-monitor-section .sort-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: inherit;
+    white-space: nowrap;
+}
+
+#pyLoadOverlay-monitor-section .sort-button::after {
+    display: inline-block;
+    width: 1em;
+    margin-left: 0.25rem;
+    content: "\2195";
+    opacity: 0.35;
+}
+
+#pyLoadOverlay-monitor-section th[aria-sort="ascending"] .sort-button::after {
+    content: "\25B2";
+    opacity: 1;
+}
+
+#pyLoadOverlay-monitor-section th[aria-sort="descending"] .sort-button::after {
+    content: "\25BC";
+    opacity: 1;
 }
 
 #debug-variables details {
@@ -40,6 +64,6 @@
     padding: 1rem;
     margin-top: 0.5rem;
     margin-bottom: 0.5rem;
-    background-color: var(--light);
-    border-left :0.15rem solid var(--dark);
+    background-color: var(--bs-tertiary-bg);
+    border-left: 0.15rem solid var(--bs-emphasis-color);
 }
