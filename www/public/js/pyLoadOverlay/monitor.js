@@ -201,6 +201,8 @@
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
 
+    const timeFormat = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+
     const speedChart = new Chart(els.speedCanvas, {
         type: 'line',
         data: {
@@ -227,7 +229,12 @@
             },
             plugins: {
                 legend: {display: false},
-                tooltip: {callbacks: {label: context => `${context.parsed.y.toFixed(2)} MB/s`}}
+                tooltip: {
+                    callbacks: {
+                        title: ([context]) => context ? timeFormat.format(context.parsed.x) : '',
+                        label: context => `${context.parsed.y.toFixed(2)} MB/s`
+                    }
+                }
             }
         }
     });
